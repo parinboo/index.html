@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Iron Trail: เส้นทางไถ่บาป</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rye&family=Special+Elite&display=swap" rel="stylesheet">
+<style>
+:root{
+  --leather:#3b2a1f; --leather2:#2a1d15; --tan:#e8c68a; --paper:#f0dcae;
+  --rust:#a63a2e; --rust2:#7c2a20; --dust:#c98a3e; --ink:#1c130d; --ok:#5a7d4a;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--leather2);
+  font-family:'Special Elite',Georgia,serif;color:var(--paper);
+  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+  overflow:hidden;}
+h1,h2,.title{font-family:'Rye',Georgia,serif;letter-spacing:1px;}
+#wrap{max-width:960px;margin:0 auto;position:relative;}
+#screen{position:relative;width:100%;aspect-ratio:960/540;background:#000;
+  border:6px solid var(--leather);border-radius:6px;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.6);}
+canvas{width:100%;height:100%;display:block;image-rendering:optimizeSpeed;}
+.overlay{position:absolute;inset:0;background:rgba(20,12,8,.92);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;text-align:center;padding:4%;gap:12px;}
+.hidden{display:none!important;}
+.btn{font-family:'Rye',Georgia,serif;background:var(--rust);color:var(--paper);border:2px solid var(--tan);
+  padding:10px 26px;font-size:clamp(14px,2.4vw,20px);border-radius:4px;cursor:pointer;letter-spacing:1px;}
+.btn:hover{background:var(--rust2)}
+.btn:focus-visible{outline:3px solid var(--tan)}
+p.story{max-width:560px;font-size:clamp(12px,1.8vw,16px);line-height:1.7;color:var(--paper)}
+#hud{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;
+  font-size:clamp(10px,1.6vw,14px);pointer-events:none;}
+.panel{background:rgba(30,18,12,.72);border:2px solid var(--tan);border-radius:5px;padding:6px 10px;}
+#hpbar,#deb{width:140px;height:12px;background:#1c130d;border:1px solid var(--tan);border-radius:3px;overflow:hidden;margin-top:3px;}
+#hpfill{height:100%;background:var(--rust);width:100%}
+#defill{height:100%;background:var(--dust);width:0%}
+#weapons{display:flex;gap:6px;margin-top:4px}
+.wslot{border:1px solid var(--tan);border-radius:3px;padding:2px 6px;font-size:11px;opacity:.45}
+.wslot.on{opacity:1;background:rgba(200,140,60,.3)}
+#hint{position:absolute;bottom:6px;left:0;right:0;text-align:center;font-size:clamp(9px,1.4vw,12px);
+  color:var(--tan);opacity:.85;pointer-events:none;}
+#flash{position:absolute;inset:0;background:#e8c68a;opacity:0;pointer-events:none;}
+svg.port{width:120px;height:150px}
+</style>
+</head>
+<body>
+<div id="wrap">
+<div id="screen">
+<canvas id="c" width="960" height="540"></canvas>
+<div id="flash"></div>
+<div id="hud" class="hidden">
+  <div class="panel">
+    <div>นาย SAM "IRON JAW" COLTON</div>
+    <div id="hpbar"><div id="hpfill"></div></div>
+    <div id="weapons">
+      <div class="wslot on" id="w0">ลูกโม่</div>
+      <div class="wslot" id="w1">ลูกซอง</div>
+      <div class="wslot" id="w2">ไรเฟิล</div>
+      <div class="wslot" id="w3">ปืนยาว</div>
+    </div>
+  </div>
+  <div class="panel" style="text-align:right">
+    <div id="lvlname">ด่าน 1</div>
+    <div>ศัตรูเหลือ: <span id="enemyleft">0</span></div>
+    <div>เดดอาย</div>
+    <div id="deb"><div id="defill"></div></div>
+  </div>
+</div>
+<div id="hint" class="hidden">← → เดิน | ↑/Space กระโดด | Z/คลิก ยิง | 1-4 เปลี่ยนอาวุธ | Q เดดอาย</div>
+
+<div class="overlay" id="introScreen">
+  <h1 class="title" style="font-size:clamp(22px,5vw,40px);color:var(--dust)">IRON TRAIL: เส้นทางไถ่บาป</h1>
+  <svg class="port" viewBox="0 0 120 150"><g id="portraitSvg"></g></svg>
+  <p class="story">อเมริกาตะวันตก ปี ค.ศ.1899 — แซม "ไอออนจอว์" โคลตัน อดีตนายอำเภอผู้ผันตัวมาทำฟาร์มอย่างสงบ
+  จนกระทั่งแก๊งโจรของ "หัวหน้าเดโธ" บุกจับ "บิลลี่" ลูกชายของเขาไปเป็นตัวประกัน
+  เหลือไว้เพียงปืนลูกโม่คู่ใจกับรอยเท้าบนผืนทราย แซมต้องไล่ล่าข้ามแดนอันตราย 11 ด่าน
+  เพื่อทวงคืนลูกชายกลับมา</p>
+  <button class="btn" id="startBtn">ออกเดินทาง</button>
+</div>
+
+<div class="overlay hidden" id="loseScreen">
+  <h2 class="title" style="color:var(--rust)">ท่านถูกยิงล้ม...</h2>
+  <p class="story">แซมล้มลงกลางทราย แต่ยังไม่ตาย ลุกขึ้นแล้วลองใหม่อีกครั้ง</p>
+  <button class="btn" id="retryBtn">ลองด่านนี้อีกครั้ง</button>
+</div>
+
+<div class="overlay hidden" id="clearScreen">
+  <h2 class="title" style="color:var(--ok)">ผ่านด่านแล้ว!</h2>
+  <p class="story" id="clearText"></p>
+  <button class="btn" id="nextBtn">ไปด่านต่อไป</button>
+</div>
+
+<div class="overlay hidden" id="winScreen">
+  <h1 class="title" style="color:var(--dust)">อิสรภาพ</h1>
+  <p class="story">หัวหน้าเดโธล้มลงกองเลือดกลางลานฝุ่น แซมเดินเข้าไปปลดเชือกให้บิลลี่
+  สองพ่อลูกกอดกันท่ามกลางแสงตะวันยามเย็น... เส้นทางไถ่บาปสิ้นสุดลงแล้ว</p>
+  <button class="btn" id="againBtn">เล่นใหม่อีกครั้ง</button>
+</div>
+</div>
+</div>
+
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+const W=960,H=540,GY=440,GRAV=.62,JUMPV=-13.5,MOVE=4.1;
+const $=id=>document.getElementById(id);
+
+// ---------- palettes (per-level backdrop themes) ----------
+const THEMES=[
+ {sky:['#f3cf8a','#e8a55a'],hill:'#c97b4a',hill2:'#a85a38',ground:'#6b4a34'},
+ {sky:['#f7dca0','#e3986a'],hill:'#b5673a',hill2:'#8f4a2c',ground:'#5e3f2c'},
+ {sky:['#e9c98f','#cf8452'],hill:'#a85c3a',hill2:'#7d3f28',ground:'#563a29'},
+ {sky:['#dab27a','#a8683f'],hill:'#8a4e30',hill2:'#5f3420',ground:'#4a3020'},
+ {sky:['#c99a6a','#7c5236'],hill:'#5f4028',hill2:'#3f2a1a',ground:'#3a2618'},
+ {sky:['#8899a8','#3a4658'],hill:'#2c3644',hill2:'#1c2430',ground:'#2a2018'},
+];
+const BOSS_THEME={sky:['#5c1f18','#1c0d0a'],hill:'#3a1410',hill2:'#210a08',ground:'#241512'};
+
+// unique terrain identity per level: theme index, decorative prop set, hazard-pit count
+const LMETA=[
+ {name:'ด่านที่ 1: หุบเขาทราย',        theme:0, props:['cactus','rock'],            pits:0},
+ {name:'ด่านที่ 2: โตรกหินแดง',        theme:1, props:['rock','deadtree'],          pits:1},
+ {name:'ด่านที่ 3: ทางรถไฟร้าง',       theme:2, props:['rail','pole'],              pits:1},
+ {name:'ด่านที่ 4: เมืองผีชายแดน',      theme:3, props:['fence','wagonwheel','tombstone'], pits:1},
+ {name:'ด่านที่ 5: หุบผาไดนาไมต์',     theme:2, props:['rock','skull'],             pits:2},
+ {name:'ด่านที่ 6: ค่ายพักคืนเดือนมืด', theme:5, props:['campfire','tent'],          pits:1},
+ {name:'ด่านที่ 7: ป่าสนหนาว',          theme:4, props:['pine','rock'],              pits:2},
+ {name:'ด่านที่ 8: ลำธารแห้งเหือด',     theme:1, props:['deadtree','rock','skull'],  pits:2},
+ {name:'ด่านที่ 9: หุบเหวมรณะ',         theme:3, props:['skull','fence','rock'],     pits:3},
+ {name:'ด่านที่ 10: ประตูสู่รังโจร',     theme:4, props:['torch','banner','rock'],    pits:2},
+];
+function scatterProps(rnd,length,types,count){
+  const arr=[];
+  for(let i=0;i<count;i++) arr.push({x:220+ (length-420)*((i+.15+rnd()*.5)/count), type:types[i%types.length]});
+  return arr;
+}
+function scatterPits(rnd,length,n,avoidStart,avoidEnd){
+  const pits=[];
+  for(let i=0;i<n;i++){
+    const x=avoidStart+ (length-avoidStart-avoidEnd)*((i+.4+rnd()*.3)/(n+.3));
+    pits.push({x,width:56+rnd()*34});
+  }
+  return pits;
+}
+
+// ---------- level generation ----------
+function seeded(seed){let s=seed;return()=>{s=(s*9301+49297)%233280;return s/233280;};}
+function genLevel(idx){ // idx 0..10
+  const rnd=seeded(idx*77+13);
+  if(idx===10){
+    const length=1500;
+    return {name:'ด่าน 11: รังของหัวหน้าเดโธ',length,theme:BOSS_THEME,isBoss:true,
+      enemies:[{x:900,type:'bandit'},{x:1050,type:'bandit'}],
+      boss:{x:1300,type:'boss'},
+      pickups:[{x:400,type:'health',amt:40},{x:650,type:'wshotgun',amt:14},{x:1000,type:'wrifle',amt:8}],
+      props:scatterProps(rnd,length,['torch','banner','bone'],7),
+      pits:scatterPits(rnd,length,2,350,300)};
+  }
+  const meta=LMETA[idx];
+  const counts=[3,5,6,8,9,11,12,14,16,18];
+  const n=counts[idx];
+  let types=['bandit'];
+  if(idx>=2) types.push('gunslinger');
+  if(idx>=4) types.push('dynamite');
+  const length=1500+idx*140;
+  const enemies=[],pickups=[];
+  const seg=(length-500)/(n+1);
+  for(let i=0;i<n;i++){
+    const t=types[Math.floor(rnd()*types.length*0.999)];
+    const x=280+seg*(i+1)+(rnd()-.5)*50;
+    enemies.push({x,type:t});
+  }
+  const heal=Math.ceil(n/3),crates=Math.ceil(n/4);
+  const wtypes=['wshotgun','wrifle','wlong'];
+  for(let i=0;i<heal;i++) pickups.push({x:280+ (length-500)*((i+0.5)/heal),type:'health',amt:30});
+  for(let i=0;i<crates;i++) pickups.push({x:400+(length-600)*((i+0.3)/crates),type:wtypes[i%3],amt:[14,8,32][i%3]});
+  return {name:meta.name,length,theme:THEMES[meta.theme],isBoss:false,enemies,pickups,
+    props:scatterProps(seeded(idx*31+5),length,meta.props,Math.round(length/230)),
+    pits:scatterPits(seeded(idx*53+9),length,meta.pits,320,260)};
+}
+
+// ---------- weapon stats ----------
+const WEAPONS={
+  revolver:{dmg:9,rate:320,color:'#3a3a3a',len:16,infinite:true},
+  shotgun:{dmg:7,rate:650,color:'#5a3d24',len:20,pellets:3},
+  rifle:{dmg:24,rate:520,color:'#2f4d2f',len:26,scope:true},
+  long:{dmg:11,rate:230,color:'#8a6a3a',len:30},
+};
+const WKEY={0:'revolver',1:'shotgun',2:'rifle',3:'long'};
+const WSLOT={revolver:0,shotgun:1,rifle:2,long:3};
+
+// ---------- state ----------
+let P;
+let level=genLevel(0),levelIdx=0,enemies=[],pickups=[],pbullets=[],ebullets=[],dynamites=[],particles=[];
+let camX=0,keys={},lastShot=0,running=false,t=0,walk=0,flashT=0;
+function newPlayer(){return {x:60,y:GY,vy:0,onGround:true,facing:1,hp:100,maxHp:100,
+  weapon:'revolver',ammo:{shotgun:0,rifle:0,long:0},unlocked:{shotgun:false,rifle:false,long:false},
+  kills:0,deKills:0,deNeed:6,invuln:0};}
+
+function startLevel(idx){
+  levelIdx=idx; level=genLevel(idx);
+  enemies=level.enemies.map(e=>makeEnemy(e.x,e.type));
+  if(level.boss) enemies.push(makeEnemy(level.boss.x,'boss'));
+  pickups=level.pickups.map(p=>({...p,got:false}));
+  pbullets=[];ebullets=[];dynamites=[];particles=[];
+  P.x=60;P.y=GY;P.vy=0;P.hp=P.maxHp;P.deKills=0;P.deNeed=6+Math.floor(idx/2);
+  camX=0;
+  $('lvlname').textContent=level.name;
+  updateHUD();
+  showOnly(null);
+}
+function makeEnemy(x,type){
+  const base={x,y:GY,type,facing:-1,timer:Math.random()*500,alive:true,hitFlash:0};
+  if(type==='bandit') return {...base,hp:18,maxHp:18,spd:1.6,dmg:6,aggro:520};
+  if(type==='gunslinger') return {...base,hp:15,maxHp:15,spd:0,dmg:7,aggro:560};
+  if(type==='dynamite') return {...base,hp:20,maxHp:20,spd:.4,dmg:22,aggro:620};
+  return {...base,hp:260,maxHp:260,spd:1.25,dmg:15,aggro:9999,boss:true};
+}
+
+// ---------- input ----------
+addEventListener('keydown',e=>{
+  keys[e.key.toLowerCase()]=true;
+  if(['1','2','3','4'].includes(e.key)) trySwitch(+e.key-1);
+  if(e.key.toLowerCase()==='q') tryDeadEye();
+});
+addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+cv.addEventListener('mousedown',()=>shoot());
+function trySwitch(i){
+  const w=WKEY[i];
+  if(w==='revolver'){P.weapon=w;updateHUD();return;}
+  if(P.unlocked[w]) {P.weapon=w;updateHUD();}
+}
+
+// ---------- sound ----------
+let actx=null;
+function initAudio(){ if(!actx){ try{ actx=new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } else if(actx.state==='suspended'){ actx.resume(); } }
+function noiseBuffer(dur){
+  const n=Math.max(1,Math.floor(actx.sampleRate*dur));
+  const buf=actx.createBuffer(1,n,actx.sampleRate);
+  const d=buf.getChannelData(0);
+  for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n); // decaying noise
+  return buf;
+}
+const SHOT_CFG={
+  revolver:{dur:.16,freq:1700,q:.7,gain:.55,tone:160,toneDur:.05},
+  shotgun: {dur:.30,freq:800, q:.4,gain:.75,tone:85, toneDur:.10},
+  rifle:   {dur:.12,freq:3200,q:1.3,gain:.5, tone:420,toneDur:.03},
+  long:    {dur:.09,freq:2100,q:1.0,gain:.42,tone:230,toneDur:.02},
+};
+function shotSound(type){
+  if(!actx) return;
+  const c=SHOT_CFG[type]||SHOT_CFG.revolver;
+  const now=actx.currentTime;
+  const src=actx.createBufferSource(); src.buffer=noiseBuffer(c.dur);
+  const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.value=c.freq; filt.Q.value=c.q;
+  const g=actx.createGain(); g.gain.setValueAtTime(c.gain,now); g.gain.exponentialRampToValueAtTime(.001,now+c.dur);
+  src.connect(filt); filt.connect(g); g.connect(actx.destination);
+  src.start(now); src.stop(now+c.dur);
+  const osc=actx.createOscillator(); osc.type='triangle';
+  osc.frequency.setValueAtTime(c.tone,now); osc.frequency.exponentialRampToValueAtTime(c.tone*.35,now+c.toneDur);
+  const og=actx.createGain(); og.gain.setValueAtTime(c.gain*.6,now); og.gain.exponentialRampToValueAtTime(.001,now+c.toneDur);
+  osc.connect(og); og.connect(actx.destination);
+  osc.start(now); osc.stop(now+c.toneDur);
+}
+function hitSound(){ // bullet impact "thwack"
+  if(!actx)return; const now=actx.currentTime;
+  const src=actx.createBufferSource(); src.buffer=noiseBuffer(.06);
+  const filt=actx.createBiquadFilter(); filt.type='bandpass'; filt.frequency.value=1400; filt.Q.value=2;
+  const g=actx.createGain(); g.gain.setValueAtTime(.32,now); g.gain.exponentialRampToValueAtTime(.001,now+.06);
+  src.connect(filt);filt.connect(g);g.connect(actx.destination); src.start(now);src.stop(now+.06);
+}
+function thudSound(){ // player hurt / fall impact
+  if(!actx)return; const now=actx.currentTime;
+  const osc=actx.createOscillator(); osc.type='sine';
+  osc.frequency.setValueAtTime(160,now); osc.frequency.exponentialRampToValueAtTime(50,now+.18);
+  const g=actx.createGain(); g.gain.setValueAtTime(.4,now); g.gain.exponentialRampToValueAtTime(.001,now+.2);
+  osc.connect(g);g.connect(actx.destination); osc.start(now); osc.stop(now+.2);
+}
+function deathSound(){ // enemy defeated
+  if(!actx)return; const now=actx.currentTime;
+  const src=actx.createBufferSource(); src.buffer=noiseBuffer(.14);
+  const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.setValueAtTime(1200,now); filt.frequency.exponentialRampToValueAtTime(150,now+.14);
+  const g=actx.createGain(); g.gain.setValueAtTime(.3,now); g.gain.exponentialRampToValueAtTime(.001,now+.14);
+  src.connect(filt);filt.connect(g);g.connect(actx.destination); src.start(now);src.stop(now+.14);
+}
+function explosionSound(){ // dynamite blast
+  if(!actx)return; const now=actx.currentTime;
+  const src=actx.createBufferSource(); src.buffer=noiseBuffer(.45);
+  const filt=actx.createBiquadFilter(); filt.type='lowpass'; filt.frequency.setValueAtTime(600,now); filt.frequency.exponentialRampToValueAtTime(80,now+.4);
+  const g=actx.createGain(); g.gain.setValueAtTime(.8,now); g.gain.exponentialRampToValueAtTime(.001,now+.45);
+  src.connect(filt);filt.connect(g);g.connect(actx.destination); src.start(now);src.stop(now+.45);
+}
+function pickupSound(){ // item collected chime
+  if(!actx)return; const now=actx.currentTime;
+  const osc=actx.createOscillator(); osc.type='triangle';
+  osc.frequency.setValueAtTime(520,now); osc.frequency.exponentialRampToValueAtTime(880,now+.12);
+  const g=actx.createGain(); g.gain.setValueAtTime(.25,now); g.gain.exponentialRampToValueAtTime(.001,now+.16);
+  osc.connect(g);g.connect(actx.destination); osc.start(now); osc.stop(now+.16);
+}
+function deadeyeSound(){ // dead-eye special activation
+  if(!actx)return; const now=actx.currentTime;
+  const osc=actx.createOscillator(); osc.type='sawtooth';
+  osc.frequency.setValueAtTime(90,now); osc.frequency.linearRampToValueAtTime(50,now+.5);
+  const g=actx.createGain(); g.gain.setValueAtTime(.3,now); g.gain.exponentialRampToValueAtTime(.001,now+.6);
+  osc.connect(g);g.connect(actx.destination); osc.start(now); osc.stop(now+.6);
+  const src=actx.createBufferSource(); src.buffer=noiseBuffer(.25);
+  const filt=actx.createBiquadFilter(); filt.type='highpass'; filt.frequency.value=2500;
+  const g2=actx.createGain(); g2.gain.setValueAtTime(.18,now); g2.gain.exponentialRampToValueAtTime(.001,now+.25);
+  src.connect(filt);filt.connect(g2);g2.connect(actx.destination); src.start(now);src.stop(now+.25);
+}
+
+// ---------- combat ----------
+function shoot(){
+  if(!running)return;
+  const now=performance.now();
+  const wd=WEAPONS[P.weapon];
+  if(now-lastShot<wd.rate)return;
+  if(P.weapon!=='revolver' && P.ammo[P.weapon]<=0){P.weapon='revolver';updateHUD();return;}
+  lastShot=now;
+  shotSound(P.weapon);
+  if(P.weapon!=='revolver') P.ammo[P.weapon]--;
+  const oy=GY-46;
+  if(wd.pellets){
+    for(let i=0;i<wd.pellets;i++){
+      const spread=(i-(wd.pellets-1)/2)*.14;
+      pbullets.push({x:P.x+P.facing*20,y:oy,vx:P.facing*11*Math.cos(spread),vy:11*Math.sin(spread),dmg:wd.dmg,pierce:0});
+    }
+  } else {
+    pbullets.push({x:P.x+P.facing*20,y:oy,vx:P.facing*(wd.scope?14:10),vy:0,dmg:wd.dmg,pierce:wd.scope?1:0});
+  }
+  updateHUD();
+}
+function tryDeadEye(){
+  if(!running||P.deKills<P.deNeed)return;
+  P.deKills=0;flashT=18;deadeyeSound();
+  enemies.forEach(en=>{
+    if(Math.abs(en.x-P.x)<560){
+      if(en.boss){en.hp-=120;spawnBlood(en.x,GY-60);}
+      else {en.hp=0;spawnBlood(en.x,GY-40);}
+    }
+  });
+  updateHUD();
+}
+function spawnBlood(x,y){for(let i=0;i<6;i++)particles.push({x,y,vx:(Math.random()-.5)*4,vy:-Math.random()*4,t:26,c:'#8a2a1e'});}
+
+// ---------- update ----------
+function update(dt){
+  t++;
+  // player move
+  P.vx=0;
+  if(keys['arrowleft']||keys['a']){P.x-=MOVE;P.facing=-1;walk+=1;}
+  if(keys['arrowright']||keys['d']){P.x+=MOVE;P.facing=1;walk+=1;}
+  if((keys['arrowup']||keys[' ']||keys['w'])&&P.onGround){P.vy=JUMPV;P.onGround=false;}
+  if(keys['z']||keys['f']) shoot();
+  P.vy+=GRAV;P.y+=P.vy;
+  const overPit=level.pits.some(p=>P.x>p.x+14 && P.x<p.x+p.width-14);
+  P.onGround=false;
+  if(overPit){
+    if(P.y>H+40){ // fell into a pit: hurt and place back at the pit's edge
+      const pit=level.pits.find(p=>P.x>p.x+14 && P.x<p.x+p.width-14) || level.pits[0];
+      P.hp-=15;P.invuln=45;flashHit();thudSound();
+      P.x=pit.x-30;P.y=GY;P.vy=0;P.onGround=true;
+    }
+  } else if(P.y>=GY){P.y=GY;P.vy=0;P.onGround=true;}
+  P.x=Math.max(20,Math.min(level.length-20,P.x));
+  if(P.invuln>0)P.invuln--;
+  camX=Math.max(0,Math.min(level.length-W,P.x-320));
+
+  // enemies AI
+  enemies.forEach(en=>{
+    if(en.hp<=0){en.alive=false;return;}
+    en.timer-=1;
+    const dx=P.x-en.x, dist=Math.abs(dx);
+    en.facing=dx<0?-1:1;
+    if(en.type==='bandit'||en.boss){
+      if(dist<en.aggro && dist>44) en.x+=Math.sign(dx)*en.spd;
+      if(dist<=54 && en.timer<=0){P.hp-=en.dmg;P.invuln=30;en.timer=45;flashHit();}
+    }
+    if(en.type==='gunslinger'){
+      if(dist<en.aggro && en.timer<=0){
+        ebullets.push({x:en.x,y:GY-40,vx:Math.sign(dx)*7,vy:0,dmg:en.dmg});en.timer=70;
+      }
+    }
+    if(en.type==='dynamite'){
+      if(dist<en.aggro && dist>60) en.x+=Math.sign(dx)*en.spd;
+      if(dist<en.aggro && en.timer<=0){
+        dynamites.push({x:en.x,y:GY-20,vx:Math.sign(dx)*5,vy:-9,dmg:en.dmg,fuse:60});en.timer=130;
+      }
+    }
+    if(en.boss){
+      if(en.timer%180===0 && en.timer>0){
+        for(let i=-1;i<=1;i++) ebullets.push({x:en.x,y:GY-50,vx:Math.sign(dx)*8*Math.cos(i*.3),vy:8*Math.sin(i*.3),dmg:10});
+      }
+      if(en.timer%300===0 && en.timer>0){
+        dynamites.push({x:en.x,y:GY-30,vx:Math.sign(dx)*5,vy:-9,dmg:25,fuse:55});
+      }
+    }
+  });
+  enemies=enemies.filter(en=>{
+    if(!en.alive && en.hp<=0 && en._counted!==true){en._counted=true;P.kills++;P.deKills=Math.min(P.deNeed,P.deKills+1);spawnBlood(en.x,GY-40);deathSound();}
+    return en.hp>0;
+  });
+
+  // bullets
+  pbullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy;});
+  pbullets=pbullets.filter(b=>{
+    if(b.x<camX-40||b.x>camX+W+40)return false;
+    for(const en of enemies){
+      const ex=en.boss?70:26;
+      if(Math.abs(b.x-en.x)<ex && Math.abs(b.y-(GY-40))<40){
+        en.hp-=b.dmg;en.hitFlash=6;spawnBlood(en.x,GY-40);hitSound();
+        if(b.pierce>0){b.pierce--;continue;}
+        return false;
+      }
+    }
+    return true;
+  });
+  ebullets.forEach(b=>{b.x+=b.vx;b.y+=b.vy;});
+  ebullets=ebullets.filter(b=>{
+    if(b.x<camX-40||b.x>camX+W+40)return false;
+    if(Math.abs(b.x-P.x)<24 && Math.abs(b.y-(GY-40))<40 && P.invuln<=0){
+      P.hp-=b.dmg;P.invuln=30;flashHit();thudSound();return false;
+    }
+    return true;
+  });
+  dynamites.forEach(d=>{d.vy+=GRAV*.5;d.x+=d.vx;d.y+=d.vy;d.fuse--;});
+  dynamites=dynamites.filter(d=>{
+    if(d.y>=GY-10||d.fuse<=0){
+      explosionSound();
+      if(Math.abs(d.x-P.x)<75 && P.invuln<=0){P.hp-=d.dmg;P.invuln=30;flashHit();}
+      for(let i=0;i<10;i++)particles.push({x:d.x,y:GY-15,vx:(Math.random()-.5)*7,vy:-Math.random()*6,t:22,c:'#e8a55a'});
+      return false;
+    }
+    return true;
+  });
+  particles.forEach(p=>{p.vy+=.3;p.x+=p.vx;p.y+=p.vy;p.t--;});
+  particles=particles.filter(p=>p.t>0);
+
+  // pickups
+  pickups.forEach(p=>{
+    if(p.got)return;
+    if(Math.abs(p.x-P.x)<30){
+      p.got=true;pickupSound();
+      if(p.type==='health'){P.hp=Math.min(P.maxHp,P.hp+p.amt);}
+      else {const w=p.type.slice(1);P.unlocked[w]=true;P.ammo[w]=(P.ammo[w]||0)+p.amt;}
+      updateHUD();
+    }
+  });
+
+  if(flashT>0){flashT--;$('flash').style.opacity=(flashT/18*.5).toFixed(2);}
+  if(P.hp<=0){endLevel('lose');}
+  if(P.x>level.length-70 && enemies.every(e=>e.hp<=0)){endLevel('clear');}
+  updateHUD();
+}
+function flashHit(){$('screen').style.filter='brightness(1.4)';setTimeout(()=>$('screen').style.filter='',60);}
+
+// ---------- draw ----------
+function drawBG(){
+  const th=level.theme;
+  const g=ctx.createLinearGradient(0,0,0,GY);
+  g.addColorStop(0,th.sky[0]);g.addColorStop(1,th.sky[1]);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=th.hill2;
+  for(let i=-1;i<6;i++){const bx=(i*260-(camX*.3)%260);ctx.beginPath();ctx.moveTo(bx,GY-40);ctx.lineTo(bx+110,GY-170);ctx.lineTo(bx+220,GY-40);ctx.fill();}
+  ctx.fillStyle=th.hill;
+  for(let i=-1;i<8;i++){const bx=(i*180-(camX*.55)%180);ctx.beginPath();ctx.moveTo(bx,GY-20);ctx.lineTo(bx+70,GY-110);ctx.lineTo(bx+150,GY-20);ctx.fill();}
+  ctx.fillStyle=th.ground;ctx.fillRect(0,GY,W,H-GY);
+  ctx.strokeStyle='rgba(0,0,0,.25)';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(0,GY);ctx.lineTo(W,GY);ctx.stroke();
+  // decorative terrain props (unique per level)
+  level.props.forEach(pr=>{const px=pr.x-camX; if(px>-60&&px<W+60) drawProp(pr.type,px,GY);});
+  // hazard pits (chasms that must be jumped)
+  level.pits.forEach(pit=>{
+    const px=pit.x-camX; if(px>W+40||px+pit.width<-40)return;
+    ctx.fillStyle='#0a0705';ctx.fillRect(px,GY-4,pit.width,H-GY+4);
+    ctx.fillStyle=th.hill2;
+    ctx.beginPath();ctx.moveTo(px-2,GY-4);ctx.lineTo(px+10,GY-16);ctx.lineTo(px+16,GY-4);ctx.fill();
+    ctx.beginPath();ctx.moveTo(px+pit.width-16,GY-4);ctx.lineTo(px+pit.width-10,GY-18);ctx.lineTo(px+pit.width+2,GY-4);ctx.fill();
+  });
+  // end marker
+  const mx=level.length-70-camX;
+  if(mx>-40&&mx<W+40){ctx.fillStyle='#7a5a38';ctx.fillRect(mx-3,GY-70,6,70);ctx.fillStyle='#c98a3e';ctx.fillRect(mx-2,GY-70,26,16);ctx.fillStyle='#1c130d';ctx.font='11px Special Elite';ctx.fillText('บ้าน→',mx+2,GY-59);}
+}
+function drawProp(type,x,gy){
+  ctx.save();ctx.translate(x,gy);
+  if(type==='cactus'){ctx.fillStyle='#4a6b3a';ctx.fillRect(-4,-46,8,46);ctx.fillRect(-14,-30,10,7);ctx.fillRect(-14,-38,7,10);ctx.fillRect(4,-24,10,7);ctx.fillRect(11,-32,7,10);}
+  else if(type==='rock'){ctx.fillStyle='#7a6248';ctx.beginPath();ctx.moveTo(-16,0);ctx.lineTo(-10,-20);ctx.lineTo(4,-26);ctx.lineTo(16,-8);ctx.lineTo(14,0);ctx.fill();ctx.fillStyle='#5c4a36';ctx.beginPath();ctx.moveTo(-10,-20);ctx.lineTo(4,-26);ctx.lineTo(0,-10);ctx.fill();}
+  else if(type==='deadtree'){ctx.strokeStyle='#3a2a1e';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-2,-40);ctx.moveTo(-2,-40);ctx.lineTo(-16,-58);ctx.moveTo(-2,-40);ctx.lineTo(10,-52);ctx.moveTo(-2,-28);ctx.lineTo(-14,-36);ctx.stroke();}
+  else if(type==='wagonwheel'){ctx.strokeStyle='#5a3d24';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,-18,16,0,7);ctx.stroke();for(let i=0;i<6;i++){const a=i*Math.PI/3;ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(Math.cos(a)*16,-18+Math.sin(a)*16);ctx.stroke();}}
+  else if(type==='tombstone'){ctx.fillStyle='#8a8478';ctx.beginPath();ctx.moveTo(-10,0);ctx.lineTo(-10,-22);ctx.arc(0,-22,10,Math.PI,0);ctx.lineTo(10,0);ctx.fill();ctx.strokeStyle='#5a5648';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,-30);ctx.lineTo(0,-10);ctx.moveTo(-6,-20);ctx.lineTo(6,-20);ctx.stroke();}
+  else if(type==='fence'){ctx.fillStyle='#5a3d24';ctx.fillRect(-16,-30,5,30);ctx.fillRect(11,-30,5,30);ctx.fillRect(-16,-26,32,5);ctx.fillRect(-16,-14,32,5);}
+  else if(type==='skull'){ctx.fillStyle='#d8cdb8';ctx.beginPath();ctx.arc(0,-12,9,0,7);ctx.fill();ctx.fillStyle='#1c130d';ctx.fillRect(-5,-14,3,3);ctx.fillRect(2,-14,3,3);}
+  else if(type==='campfire'){ctx.fillStyle='#3a2a1e';ctx.fillRect(-10,-4,20,4);ctx.fillStyle='#e8a55a';ctx.beginPath();ctx.moveTo(0,-24);ctx.lineTo(-7,-4);ctx.lineTo(7,-4);ctx.fill();ctx.fillStyle='#f0dcae';ctx.beginPath();ctx.moveTo(0,-18);ctx.lineTo(-3,-4);ctx.lineTo(3,-4);ctx.fill();}
+  else if(type==='tent'){ctx.fillStyle='#c9a86a';ctx.beginPath();ctx.moveTo(-18,0);ctx.lineTo(0,-34);ctx.lineTo(18,0);ctx.fill();ctx.fillStyle='#7c2a20';ctx.beginPath();ctx.moveTo(-4,0);ctx.lineTo(0,-14);ctx.lineTo(4,0);ctx.fill();}
+  else if(type==='pine'){ctx.fillStyle='#2a3a24';for(let i=0;i<3;i++){ctx.beginPath();ctx.moveTo(-14+i*2,-14-i*14);ctx.lineTo(0,-40-i*14);ctx.lineTo(14-i*2,-14-i*14);ctx.fill();}ctx.fillStyle='#3a2a1e';ctx.fillRect(-3,-14,6,14);}
+  else if(type==='rail'){ctx.fillStyle='#5a3d24';ctx.fillRect(-30,-6,60,4);ctx.strokeStyle='#8a8478';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-30,-9);ctx.lineTo(30,-9);ctx.moveTo(-30,-2);ctx.lineTo(30,-2);ctx.stroke();}
+  else if(type==='pole'){ctx.fillStyle='#3a2a1e';ctx.fillRect(-2,-60,4,60);ctx.strokeStyle='#5a3d24';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-14,-52);ctx.lineTo(14,-52);ctx.stroke();}
+  else if(type==='torch'){ctx.fillStyle='#3a2a1e';ctx.fillRect(-2,-40,4,40);ctx.fillStyle='#e8a55a';ctx.beginPath();ctx.moveTo(0,-58);ctx.lineTo(-5,-42);ctx.lineTo(5,-42);ctx.fill();}
+  else if(type==='banner'){ctx.fillStyle='#3a2a1e';ctx.fillRect(-2,-60,4,60);ctx.fillStyle='#7c2a20';ctx.fillRect(2,-58,26,24);ctx.fillStyle='#d8cdb8';ctx.beginPath();ctx.arc(15,-46,5,0,7);ctx.fill();}
+  else if(type==='bone'){ctx.strokeStyle='#d8cdb8';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-14,0);ctx.lineTo(14,-4);ctx.stroke();}
+  ctx.restore();
+}
+function shade(hex,amt){
+  const n=parseInt(hex.slice(1),16);
+  let r=Math.max(0,Math.min(255,(n>>16)+amt)),g=Math.max(0,Math.min(255,(n>>8&255)+amt)),b=Math.max(0,Math.min(255,(n&255)+amt));
+  return '#'+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+function drawFigure(x,y,facing,pal,wtype,anim,boss,flash){
+  const s=boss?2.15:1,c=v=>flash?'#fff':v;
+  ctx.save();ctx.translate(x,y);ctx.scale(facing*s,s);
+  ctx.fillStyle=c('#170f0a');ctx.fillRect(-10,-6,8,6);ctx.fillRect(2,-6,8,6); // boots
+  ctx.fillStyle=c(pal.pants);
+  ctx.fillRect(-9,-24,7,18-Math.abs(Math.sin(anim))*4);
+  ctx.fillRect(2,-24,7,18-Math.abs(Math.cos(anim))*4);
+  ctx.fillStyle=c('#3a2a1a');ctx.fillRect(-11,-25,22,4); // belt
+  ctx.fillStyle=c('#c9a86a');ctx.fillRect(-2,-25,4,4); // buckle
+  ctx.fillStyle=c(pal.shirt); ctx.fillRect(-11,-46,22,21);
+  if(pal.vest){ctx.fillStyle=c(pal.vest);ctx.fillRect(-11,-46,22,21);ctx.fillStyle=c('#c9a86a');ctx.fillRect(-2,-46,4,21);}
+  if(boss){ctx.strokeStyle=c('#8a6a3a');ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-10,-46);ctx.lineTo(9,-28);ctx.stroke();for(let i=0;i<4;i++){ctx.fillStyle=c('#c9a86a');ctx.fillRect(-9+i*4.5,-43+i*4,2,4);}}
+  ctx.fillStyle=c('#4a3320');ctx.fillRect(8,-27,6,10); // holster
+  const wd=WEAPONS[wtype]||{color:'#3a3a3a',len:16};
+  ctx.fillStyle=c(wd.color);ctx.fillRect(9,-38,wd.len,4);ctx.fillRect(9,-36,4,7);
+  if(wd.scope){ctx.beginPath();ctx.arc(9+wd.len*.4,-40,3,0,7);ctx.fillStyle=c('#111');ctx.fill();}
+  if(boss){ctx.fillStyle=c('#222');ctx.fillRect(-9,-38,10,4);}
+  if(pal.neck){ctx.fillStyle=c(pal.neck);ctx.beginPath();ctx.moveTo(-6,-46);ctx.lineTo(6,-46);ctx.lineTo(0,-39);ctx.fill();}
+  ctx.fillStyle=c(pal.skin);ctx.beginPath();ctx.arc(0,-54,9,0,7);ctx.fill();
+  ctx.fillStyle=c('#1c130d');ctx.fillRect(4,-56,2,2);
+  if(pal.stache){ctx.fillStyle=c('#3a2818');ctx.fillRect(-6,-52,12,3);ctx.beginPath();ctx.arc(-6,-50,2,0,7);ctx.arc(6,-50,2,0,7);ctx.fill();}
+  if(pal.band){ctx.fillStyle=c('#a63a2e');ctx.fillRect(-9,-59,18,4);ctx.fillStyle=c('#7c2a20');ctx.fillRect(6,-59,4,7);}
+  ctx.fillStyle=c(shade(pal.hat,-18));ctx.beginPath();ctx.ellipse(0,-62,14,4.5,0,0,7);ctx.fill();
+  ctx.fillStyle=c(pal.hat);ctx.beginPath();ctx.ellipse(0,-63,13,4,0,0,7);ctx.fill();
+  ctx.fillRect(-7,-72,14,11);
+  ctx.fillStyle=c(shade(pal.hat,22));ctx.fillRect(-7,-72,14,3);
+  ctx.restore();
+}
+const PAL_PLAYER={skin:'#d9a86a',shirt:'#5a3d24',pants:'#2c2418',hat:'#241a12',stache:true,neck:'#7c2a20'};
+const PAL_BANDIT={skin:'#c99a6a',shirt:'#5c5148',pants:'#2a2620',hat:'#332b23',band:true};
+const PAL_GUN={skin:'#d9a86a',shirt:'#2f4d6a',pants:'#20242e',hat:'#1c1c1c',vest:'#274158',neck:'#e8c68a'};
+const PAL_DYN={skin:'#c99a6a',shirt:'#7c2a20',pants:'#2a2018',hat:'#241a12'};
+const PAL_BOSS={skin:'#c98a5a',shirt:'#1c1c1c',pants:'#0e0e0e',hat:'#0a0a0a',stache:true,band:true};
+
+function draw(){
+  drawBG();
+  pickups.forEach(p=>{
+    if(p.got)return; const px=p.x-camX; if(px<-30||px>W+30)return;
+    if(p.type==='health'){ctx.fillStyle='#e8c68a';ctx.fillRect(px-9,GY-22,18,18);ctx.fillStyle='#a63a2e';ctx.fillRect(px-2,GY-19,4,12);ctx.fillRect(px-6,GY-15,12,4);}
+    else{
+      const c=p.type==='wshotgun'?'#5a3d24':p.type==='wrifle'?'#2f4d2f':'#8a6a3a';
+      ctx.fillStyle=c;ctx.fillRect(px-12,GY-20,24,16);ctx.strokeStyle='#e8c68a';ctx.strokeRect(px-12,GY-20,24,16);
+      ctx.fillStyle='#e8c68a';ctx.font='9px Special Elite';ctx.fillText(p.type==='wshotgun'?'S':p.type==='wrifle'?'R':'L',px-3,GY-9);
+    }
+  });
+  enemies.forEach(en=>{
+    const ex=en.x-camX; if(ex<-60||ex>W+60)return;
+    const pal=en.type==='bandit'?PAL_BANDIT:en.type==='gunslinger'?PAL_GUN:en.type==='dynamite'?PAL_DYN:PAL_BOSS;
+    const wt=en.boss?'revolver':en.type==='gunslinger'?'revolver':en.type==='dynamite'?null:'revolver';
+    drawFigure(ex,GY,en.facing,pal,wt,walk*.2,en.boss,en.hitFlash>0);
+    if(en.hitFlash>0)en.hitFlash--;
+    const bw=en.boss?90:36;
+    ctx.fillStyle='#1c130d';ctx.fillRect(ex-bw/2,GY-(en.boss?150:80),bw,6);
+    ctx.fillStyle='#a63a2e';ctx.fillRect(ex-bw/2,GY-(en.boss?150:80),bw*(en.hp/en.maxHp),6);
+  });
+  if(P) drawFigure(P.x-camX,P.y,P.facing,PAL_PLAYER,P.weapon,walk*.25,false,P.invuln>0&&t%6<3);
+  pbullets.forEach(b=>{ctx.fillStyle='#f0dcae';ctx.beginPath();ctx.arc(b.x-camX,b.y,3,0,7);ctx.fill();});
+  ebullets.forEach(b=>{ctx.fillStyle='#a63a2e';ctx.beginPath();ctx.arc(b.x-camX,b.y,3,0,7);ctx.fill();});
+  dynamites.forEach(d=>{ctx.fillStyle='#7c2a20';ctx.fillRect(d.x-camX-4,d.y-8,8,14);ctx.fillStyle='#e8c68a';ctx.fillRect(d.x-camX-1,d.y-12,2,5);});
+  particles.forEach(p=>{ctx.fillStyle=p.c;ctx.fillRect(p.x-camX,p.y,3,3);});
+}
+
+function updateHUD(){
+  $('hpfill').style.width=Math.max(0,P.hp)+'%';
+  $('defill').style.width=(P.deKills/P.deNeed*100)+'%';
+  $('enemyleft').textContent=enemies.filter(e=>e.hp>0).length;
+  [0,1,2,3].forEach(i=>{
+    const w=WKEY[i],el=$('w'+i);
+    el.classList.toggle('on',P.weapon===w);
+    el.style.opacity=(w==='revolver'||P.unlocked[w])?1:.35;
+    if(w!=='revolver') el.textContent=({shotgun:'ลูกซอง',rifle:'ไรเฟิล',long:'ปืนยาว'})[w]+' '+(P.ammo[w]||0);
+  });
+}
+
+function showOnly(id){
+  ['introScreen','loseScreen','clearScreen','winScreen'].forEach(s=>$(s).classList.toggle('hidden',s!==id));
+  const playing=id===null;
+  $('hud').classList.toggle('hidden',!playing);
+  $('hint').classList.toggle('hidden',!playing);
+}
+function endLevel(kind){
+  running=false;
+  if(kind==='lose') showOnly('loseScreen');
+  else{
+    if(levelIdx===10) showOnly('winScreen');
+    else{
+      let nextName='';
+      try{ nextName=genLevel(levelIdx+1).name; }catch(e){}
+      $('clearText').textContent = nextName ? `เตรียมพร้อมสำหรับ ${nextName}` : 'เตรียมตัวให้พร้อมสำหรับภารกิจต่อไป';
+      showOnly('clearScreen');
+    }
+  }
+}
+function loop(){
+  if(running) update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+// portrait svg
+$('portraitSvg').innerHTML=`
+<rect x="20" y="90" width="80" height="60" fill="#5a3d24"/>
+<circle cx="60" cy="70" r="22" fill="#d9a86a"/>
+<rect x="46" y="80" width="28" height="6" fill="#4a3320"/>
+<ellipse cx="60" cy="46" rx="34" ry="10" fill="#241a12"/>
+<rect x="35" y="24" width="50" height="26" fill="#241a12"/>
+<rect x="10" y="95" width="30" height="8" fill="#3a3a3a"/>`;
+
+$('startBtn').onclick=()=>{initAudio();P=newPlayer();startLevel(0);running=true;};
+$('retryBtn').onclick=()=>{initAudio();startLevel(levelIdx);running=true;};
+$('nextBtn').onclick=()=>{initAudio();startLevel(levelIdx+1);running=true;};
+$('againBtn').onclick=()=>{initAudio();P=newPlayer();startLevel(0);running=true;};
+loop();
+</script>
+</body>
+</html>
