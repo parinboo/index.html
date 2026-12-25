@@ -551,14 +551,16 @@ const BRIDGES=[{u0:-110,u1:110,v0:860,v1:1360},{u0:860,u1:1360,v0:-110,v1:110,ax
 const areaAt=(x,y)=>{const[u,v]=uv(x,y);for(const k in AREAS){const A=AREAS[k];if(abs(u-A.u)<=A.R&&abs(v-A.v)<=A.R)return k;}return null;};
 const at=(k,du,dv)=>xy(AREAS[k].u+du,AREAS[k].v+dv);
 const campOpen=()=>story&&(H.flags.campOpen||H.flags.ending);
-function bound(o,r=18){const m=34+r*.4;let[u,v]=uv(o.x,o.y),best=1e9,bu=u,bv=v;
+function edge(o,r){const m=34+r*.4;let[u,v]=uv(o.x,o.y),best=1e9,bu=u,bv=v;
   const t=(a,b,c,d)=>{const cu=clamp(u,a,b),cv2=clamp(v,c,d),q=hypot(cu-u,cv2-v);if(q<best){best=q;bu=cu;bv=cv2;}};
   if(story&&!arena){for(const k in AREAS){const A=AREAS[k];t(A.u-A.R+m,A.u+A.R-m,A.v-A.R+m,A.v+A.R-m);}
     for(const b of BRIDGES)if(!b.lock||campOpen())b.ax?t(b.u0-70,b.u1+70,b.v0+26,b.v1-26):t(b.u0+26,b.u1-26,b.v0-70,b.v1+70);}
   else t(-R+m,R-m,-R+m,R-m);
-  o.wall=best>0?1:0;if(best>0){const p=xy(bu,bv);o.x=p.x;o.y=p.y;}
-  for(const p of props){if(p.col){const dx=o.x-p.x,dy=o.y-p.y,d=hypot(dx,dy)||1,q=p.col+r;if(d<q){o.x=p.x+dx/d*q;o.y=p.y+dy/d*q;}}
-    else if(p.box&&(story||p.area==='sect')){const[a,b]=uv(o.x,o.y),du=a-p.u,dv=b-p.v,q=p.box+r;if(abs(du)<q&&abs(dv)<q){const n=abs(du)>abs(dv)?xy(p.u+Math.sign(du)*q,b):xy(a,p.v+Math.sign(dv)*q);o.x=n.x;o.y=n.y;}}}}
+  if(best>0){const p=xy(bu,bv);o.x=p.x;o.y=p.y;}return best>0?1:0;}
+function bound(o,r=18){o.wall=edge(o,r);let hit=0;
+  for(const p of props){if(p.col){const dx=o.x-p.x,dy=o.y-p.y,d=hypot(dx,dy)||1,q=p.col+r;if(d<q){o.x=p.x+dx/d*q;o.y=p.y+dy/d*q;hit=1;}}
+    else if(p.box&&(story||p.area==='sect')){const[a,b]=uv(o.x,o.y),du=a-p.u,dv=b-p.v,q=p.box+r;if(abs(du)<q&&abs(dv)<q){const n=abs(du)>abs(dv)?xy(p.u+Math.sign(du)*q,b):xy(a,p.v+Math.sign(dv)*q);o.x=n.x;o.y=n.y;hit=1;}}}
+  if(hit)edge(o,r);} // สิ่งของใกล้ขอบต้องไม่ดันออกนอกพื้น
 function mkImg(w,h,ox,oy,s,fn){const c=document.createElement('canvas');c.width=w*s;c.height=h*s;const k=c.getContext('2d');k.scale(s,s);k.translate(ox,oy);k.lineJoin=k.lineCap='round';fn(k);return{c,w,h,ox,oy};}
 const blitImg=(o,x,y)=>g.drawImage(o.c,x-o.ox,y-o.oy,o.w,o.h);
 const i3=(u,v,z=0)=>[(u-v)/2,(u+v)/4-z];
